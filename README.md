@@ -1,0 +1,121 @@
+# lowerthird
+
+**Broadcast-grade animated lower-thirds, speaker nameplates, chapter titles, and archival citation bars — CPU-only Python CLI, library, and local Studio Web UI.**
+
+![lowerthird animated showcase](docs/demo.gif)
+
+---
+
+## Proof Sheet — All 6 Broadcast Themes & 5 Layout Types
+
+![lowerthird proof sheet](docs/proof-sheet.png)
+
+---
+
+## Features
+
+- **6 Broadcast Themes**
+  - `bbc-doc` — Editorial obsidian card with crimson accent pillar and clean sans typography
+  - `nhk-chronicle` — Refined Japanese/bilingual documentary indigo glass with champagne-gold hairlines and corner brackets (automatic CJK serif/sans pairing)
+  - `vox-explainer` — Bold geometric yellow & charcoal editorial plate with hard offset shadow
+  - `archival-serif` — Museum placard & historical manuscript vellum with deterministic paper grain, sepia double hairline, and classical serif
+  - `minimal-glass` — Modern frosted translucent squircle with top-edge specular sheen and cyan accent
+  - `breaking-news` — High-contrast broadcast news ribbon with slanted crimson flag, bright headline strip, and dark sub-bar
+- **5 Layout Types**: `speaker`, `chapter`, `citation`, `dual-speaker`, `location-stamp`
+- **Broadcast Motion Physics**: `spring-slide` (damped harmonic overshoot), `wipe-mask`, `bar-expand`, `stagger-reveal`, plus clean exits, configurable FPS, hold duration, title-safe margins, and resolutions (`720p`, `1080p`, `4k`, `vertical` 9:16, or custom `WxH`)
+- **Multi-Format Export**:
+  - **PNG** (single frame with full RGBA alpha)
+  - **GIF** (smooth animated preview)
+  - **MP4** (H.264 with studio backdrop or custom chroma-key background)
+  - **WebM (VP9 Alpha)** (`yuva420p` transparent overlay for OBS / DaVinci Resolve / Premiere / web)
+  - **MOV (ProRes 4444 Alpha)** (`yuva444p10le` broadcast NLE transparent master)
+- **Local Studio Web UI (`lowerthird studio`)**: Dark-mode zero-dependency HTTP server with live frame scrubbing, theme/layout/color/position controls, and one-click PNG/GIF/MP4/WebM export
+- **Batch Pipeline (`lowerthird batch`)**: Render an entire episode's lower-thirds from a single JSON manifest
+
+---
+
+## Installation
+
+```bash
+pip install -e .
+```
+
+Requires Python 3.10+, Pillow, NumPy, and `ffmpeg` on `PATH` for MP4/WebM/MOV video exports.
+
+---
+
+## CLI Quickstart
+
+### Render a transparent speaker nameplate (VP9 Alpha WebM)
+```bash
+lowerthird render \
+  --title "Dr. Eleanor Vance" \
+  --subtitle "Senior Fellow in Mediterranean Epigraphy, Oxford" \
+  --kicker "HISTORIAN · ARCHIVE INTERVIEW" \
+  --meta "British Museum Expedition · 1954" \
+  --theme bbc-doc \
+  --layout speaker \
+  --animation spring-slide \
+  --resolution 1080p \
+  -o vance.webm
+```
+
+### Render a bilingual Japanese documentary chapter card (PNG with alpha)
+```bash
+lowerthird render \
+  --title "第三章　沈黙の石碑" \
+  --subtitle "Chapter 3: The Silent Stele of the Levant" \
+  --kicker "歴史ドキュメント · 特別編" \
+  --theme nhk-chronicle \
+  --layout chapter \
+  -o chapter03.png
+```
+
+### Render a chroma-key MP4
+```bash
+lowerthird render \
+  --title "Dead Sea Scroll Fragment Deciphered" \
+  --subtitle "Multispectral imaging reveals second-century BCE inscription" \
+  --kicker "BREAKING REPORT" \
+  --theme breaking-news \
+  --bg "#00B140" \
+  -o breaking.mp4
+```
+
+### Launch the Local Studio Web UI
+```bash
+lowerthird studio --port 8765
+# Open http://127.0.0.1:8765
+```
+
+### Batch render from JSON
+```bash
+lowerthird batch examples/documentary-batch.json -d output/
+```
+
+---
+
+## Python Library Usage
+
+```python
+from lowerthird import LowerThirdSpec, ThemeName, LayoutType, AnimationStyle, export_lowerthird
+
+spec = LowerThirdSpec(
+    title="Codex Sinaiticus, Fol. 247r",
+    subtitle="British Library Add. MS 43725",
+    kicker="PRIMARY SOURCE",
+    meta="c. 350 CE",
+    theme=ThemeName.ARCHIVAL_SERIF,
+    layout=LayoutType.CITATION,
+    animation=AnimationStyle.WIPE_MASK,
+    width=1920,
+    height=1080,
+)
+export_lowerthird(spec, "citation.webm")
+```
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE).

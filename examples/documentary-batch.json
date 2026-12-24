@@ -1,0 +1,34 @@
+[
+  {
+    "title": "Dr. Eleanor Vance",
+    "subtitle": "Senior Fellow in Mediterranean Epigraphy, Oxford",
+    "kicker": "ARCHIVE INTERVIEW",
+    "meta": "British Museum Expedition · 1954",
+    "theme": "bbc-doc",
+    "layout": "speaker",
+    "animation": "spring-slide",
+    "resolution": "1080p",
+    "output": "01-vance.png"
+  },
+  {
+    "title": "第三章　沈黙の石碑",
+    "subtitle": "Chapter 3: The Silent Stele of the Levant",
+    "kicker": "歴史ドキュメント · 特別編",
+    "theme": "nhk-chronicle",
+    "layout": "chapter",
+    "animation": "wipe-mask",
+    "resolution": "1080p",
+    "output": "02-chapter.png"
+  },
+  {
+    "title": "Codex Sinaiticus, Fol. 247r",
+    "subtitle": "British Library Add. MS 43725",
+    "kicker": "PRIMARY SOURCE",
+    "meta": "c. 350 CE",
+    "theme": "archival-serif",
+    "layout": "citation",
+    "animation": "bar-expand",
+    "resolution": "1080p",
+    "output": "03-citation.png"
+  }
+]
