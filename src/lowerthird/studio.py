@@ -30,6 +30,7 @@ STUDIO_HTML = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>lowerthird studio — Broadcast Lower-Third Composer</title>
 <style>
+:root { color-scheme: dark; }
   :root {
     --bg: #0b0f17;
     --panel: #111827;
