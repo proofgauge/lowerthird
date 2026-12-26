@@ -97,6 +97,20 @@ STUDIO_HTML = """<!DOCTYPE html>
   .status { font-size: 12px; color: var(--muted); }
   .dual-box { display: none; padding: 10px; border-radius: 6px; border: 1px dashed var(--border); gap: 8px; flex-direction: column; }
   .dual-box.show { display: flex; }
+
+@media (max-width: 900px) {
+  body { height: auto; }
+  header { flex-wrap: wrap; gap: 8px; padding: 12px 14px; }
+  main { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+  aside, .stage { overflow: visible; padding: 14px; }
+  .group, .row > *, .scrubber, input, select { min-width: 0; }
+  .scrubber { flex-basis: 100%; }
+  .actions button { min-height: 40px; }
+  .status { overflow-wrap: anywhere; }
+}
+@media (max-width: 400px) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
 </head>
 <body>
@@ -108,7 +122,7 @@ STUDIO_HTML = """<!DOCTYPE html>
   <aside>
     <div class="row">
       <div class="group">
-        <label>Theme</label>
+        <label for="theme">Theme</label>
         <select id="theme">
           <option value="bbc-doc">bbc-doc</option>
           <option value="nhk-chronicle">nhk-chronicle</option>
@@ -119,7 +133,7 @@ STUDIO_HTML = """<!DOCTYPE html>
         </select>
       </div>
       <div class="group">
-        <label>Layout</label>
+        <label for="layout">Layout</label>
         <select id="layout">
           <option value="speaker">speaker</option>
           <option value="chapter">chapter</option>
@@ -131,7 +145,7 @@ STUDIO_HTML = """<!DOCTYPE html>
     </div>
     <div class="row">
       <div class="group">
-        <label>Animation</label>
+        <label for="animation">Animation</label>
         <select id="animation">
           <option value="spring-slide">spring-slide</option>
           <option value="wipe-mask">wipe-mask</option>
@@ -140,7 +154,7 @@ STUDIO_HTML = """<!DOCTYPE html>
         </select>
       </div>
       <div class="group">
-        <label>Position</label>
+        <label for="position">Position</label>
         <select id="position">
           <option value="bottom-left">bottom-left</option>
           <option value="bottom-center">bottom-center</option>
@@ -152,30 +166,30 @@ STUDIO_HTML = """<!DOCTYPE html>
       </div>
     </div>
     <div class="group">
-      <label>Kicker / Eyebrow</label>
+      <label for="kicker">Kicker / Eyebrow</label>
       <input id="kicker" value="HISTORIAN · ARCHIVE INTERVIEW" />
     </div>
     <div class="group">
-      <label>Primary Title / Name</label>
+      <label for="title">Primary Title / Name</label>
       <input id="title" value="Dr. Eleanor Vance" />
     </div>
     <div class="group">
-      <label>Subtitle / Role</label>
+      <label for="subtitle">Subtitle / Role</label>
       <input id="subtitle" value="Senior Fellow in Mediterranean Epigraphy, Oxford" />
     </div>
     <div class="group">
-      <label>Meta (Org / Year / Ref)</label>
+      <label for="meta">Meta (Org / Year / Ref)</label>
       <input id="meta" value="British Museum Expedition · 1954" />
     </div>
     <div class="dual-box" id="dualBox">
-      <label>Right Speaker (Dual Layout)</label>
+      <label for="secondary_title">Right Speaker (Dual Layout)</label>
       <input id="secondary_title" placeholder="Right speaker name" value="Dr. Claire Moreau" />
-      <input id="secondary_subtitle" placeholder="Right speaker role" value="Louvre · Near East Dept." />
-      <input id="secondary_meta" placeholder="Right speaker meta" value="Guest" />
+      <input id="secondary_subtitle" aria-label="Right speaker role" placeholder="Right speaker role" value="Louvre · Near East Dept." />
+      <input id="secondary_meta" aria-label="Right speaker details" placeholder="Right speaker meta" value="Guest" />
     </div>
     <div class="row">
       <div class="group">
-        <label>Resolution</label>
+        <label for="resolution">Resolution</label>
         <select id="resolution">
           <option value="1080p">1080p (1920x1080)</option>
           <option value="720p">720p (1280x720)</option>
@@ -184,7 +198,7 @@ STUDIO_HTML = """<!DOCTYPE html>
         </select>
       </div>
       <div class="group">
-        <label>Preview Backdrop</label>
+        <label for="backdrop">Preview Backdrop</label>
         <select id="backdrop">
           <option value="studio">Studio Dark</option>
           <option value="transparent">Transparent Alpha</option>
@@ -195,11 +209,11 @@ STUDIO_HTML = """<!DOCTYPE html>
     </div>
     <div class="row">
       <div class="group">
-        <label>Custom Accent (optional)</label>
+        <label for="accent_color">Custom Accent (optional)</label>
         <input id="accent_color" placeholder="#E63946 (leave blank for theme)" />
       </div>
       <div class="group">
-        <label>Scale</label>
+        <label for="scale">Scale</label>
         <input id="scale" type="number" step="0.05" min="0.5" max="2.5" value="1.0" />
       </div>
     </div>
@@ -210,7 +224,7 @@ STUDIO_HTML = """<!DOCTYPE html>
     </div>
     <div class="toolbar">
       <div class="scrubber">
-        <label>Time</label>
+        <label for="timeSlider">Time</label>
         <input id="timeSlider" type="range" min="0" max="4.35" step="0.05" value="1.80" />
         <span id="timeVal" class="status">1.80s</span>
       </div>
