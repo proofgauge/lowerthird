@@ -127,3 +127,7 @@ For lower thirds, proof sheets and the demo GIF, choose a regular file in a writ
 For the Pillow animation path, delays now use rounded cumulative GIF clock ticks (10 ms). A one-second 30 fps animation gets 1000 ms of encoded delays instead of 900 ms. Use a positive rate up to 100 fps. Players can still apply their own minimum delays.
 
 Covered entry points include `export_lowerthird`, `export_proof_sheet`, `export_demo_gif`. Run `python -m pytest -q tests/test_output_commit.py` to exercise interrupted and successful writes.
+
+## Interrupted exports
+
+Video overlay writers check frame dimensions and counts before publishing the output. A rendering exception or keyboard interrupt stops the encoder and leaves any existing export in place. Diagnostics go to a temporary file while frames are sent, so a full error pipe cannot block the render. Only the final 2 KiB are included in encoder errors. Allow space on the temporary volume for logs.

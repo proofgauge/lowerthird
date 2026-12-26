@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from lowerthird._encoder import frame_pipe
 from lowerthird._output import gif_delays, staged_output
 from lowerthird.fonts import draw_tracked_text, get_font, measure_text
 from lowerthird.models import AnimationStyle, LayoutType, LowerThirdSpec, Position, ThemeName
@@ -44,24 +44,14 @@ def _stream_frames_to_ffmpeg(
         "-",
         *ffmpeg_args,
     ]
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    assert proc.stdin is not None
-    try:
-        total = spec.total_frames
-        for idx in range(total):
-            t = idx / float(spec.fps)
-            frame = render_frame(spec, time_s=t)
+    with frame_pipe(
+        cmd, (spec.width, spec.height), "RGBA", spec.total_frames
+    ) as send:
+        for idx in range(spec.total_frames):
+            frame = render_frame(spec, time_s=idx / float(spec.fps))
             if backdrop_tone is not None and spec.bg_color is None:
                 frame = render_on_backdrop(frame, tone=backdrop_tone)
-            proc.stdin.write(frame.tobytes())
-        proc.stdin.close()
-        stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
-        ret = proc.wait()
-        if ret != 0:
-            raise RuntimeError(f"FFmpeg exited with code {ret}: {stderr[-600:]}")
-    finally:
-        if proc.stdin and not proc.stdin.closed:
-            proc.stdin.close()
+            send(frame)
 
 
 def export_lowerthird(
