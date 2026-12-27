@@ -158,3 +158,52 @@ Playwright is only needed for this test.
 ```sh
 node tests/check-studio.cjs "$STUDIO_URL"
 ```
+
+### Safe batch exports
+
+Use one distinct output path per job. Relative paths start under `-d`,
+which defaults to the current directory. Absolute paths keep their location.
+The CLI checks every job and path before rendering. It rejects duplicate
+destinations, links to the manifest, symbolic links as output files, and
+paths that would need to be both a directory and a file. MP4 requires
+even dimensions. GIF supports up to 100 frames per second.
+
+Save this as `arcs.json` to compare a transparent clip and its final frame.
+
+```json
+[
+  {
+    "title": "Open arcs", "theme": "minimal-glass", "resolution": "640x360",
+    "fps": 20, "in_duration": 0.15, "hold_duration": 0.30, "out_duration": 0.15,
+    "output": "arcs.webm"
+  },
+  {
+    "title": "Open arcs", "theme": "minimal-glass", "resolution": "640x360",
+    "fps": 20, "in_duration": 0.15, "hold_duration": 0.30, "out_duration": 0.15,
+    "time_s": 0.55, "output": "last.png"
+  }
+]
+```
+
+```sh
+lowerthird batch arcs.json -d output
+```
+
+At 20 fps the 0.60-second clip contains 12 frames. Its final frame starts
+at 0.55 seconds. For PNG, omit `time_s` to use the middle of the hold.
+An explicit zero selects the start of the entrance, which may be fully
+transparent. Studio's PNG button uses the time slider. Preview width is
+capped at 1280 pixels and export uses the requested resolution.
+
+Allow space for the entire new batch alongside the old files. On volumes
+without hard links, allow room for copies of the old files too. Rendering
+and backup failures leave the existing files in place. Publication uses
+one rename per file. If a rename fails, the CLI attempts to restore earlier
+files and remove newly published ones. If recovery fails, check the reported
+backup path before retrying. Avoid concurrent writers. Readers can see a
+mixed set during publication and a power loss or forced termination can
+interrupt recovery.
+
+Run `python -m pytest tests/test_batch_delivery.py tests/test_selected_frames.py`
+to test file preservation and frame selection. The decoded WebM comparison
+uses FFmpeg, libvpx and ffprobe.

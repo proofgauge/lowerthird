@@ -19,6 +19,7 @@ from lowerthird.models import (
     Position,
     ThemeName,
     parse_resolution,
+    parse_time_s,
 )
 from lowerthird.renderer import render_frame, render_on_backdrop
 from lowerthird.themes import THEMES
@@ -347,6 +348,7 @@ def _spec_from_payload(payload: dict[str, Any], preview_cap: bool = False) -> Lo
         in_duration=float(payload.get("in_duration", 0.65)),
         hold_duration=float(payload.get("hold_duration", 3.2)),
         out_duration=float(payload.get("out_duration", 0.5)),
+        safe_margin_pct=float(payload.get("safe_margin_pct", 5.0)),
         accent_color=payload.get("accent_color") or None,
         bg_color=payload.get("bg_color") or None,
         scale=float(payload.get("scale", 1.0)),
@@ -402,10 +404,9 @@ class StudioHandler(BaseHTTPRequestHandler):
         if self.path == "/api/preview":
             try:
                 spec = _spec_from_payload(payload, preview_cap=True)
-                time_s = payload.get("time_s")
-                frame = render_frame(spec, time_s=float(time_s) if time_s is not None else spec.peak_time)
+                frame = render_frame(spec, time_s=parse_time_s(payload.get("time_s")))
                 backdrop = str(payload.get("backdrop", "studio"))
-                if backdrop != "transparent":
+                if backdrop != "transparent" and spec.bg_color is None:
                     frame = render_on_backdrop(frame, tone=backdrop)
                 buf = io.BytesIO()
                 frame.save(buf, format="PNG")
@@ -424,7 +425,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 tone = None if backdrop == "transparent" else backdrop
                 with tempfile.TemporaryDirectory() as tmpdir:
                     out_path = Path(tmpdir) / f"export.{fmt}"
-                    export_lowerthird(spec, out_path, backdrop_tone=tone)
+                    time_s = parse_time_s(payload.get("time_s")) if fmt == "png" else None
+                    export_lowerthird(spec, out_path, time_s=time_s, backdrop_tone=tone)
                     data = out_path.read_bytes()
                 mime = {
                     "png": "image/png",

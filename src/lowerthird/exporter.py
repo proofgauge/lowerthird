@@ -54,6 +54,21 @@ def _stream_frames_to_ffmpeg(
             send(frame)
 
 
+def validate_export(spec: LowerThirdSpec, destination: Path) -> None:
+    """Check the selected format before rendering frames or starting a batch."""
+    ext = destination.suffix.lower()
+    if ext not in (".png", ".gif", ".mp4", ".webm", ".mov"):
+        raise ValueError(
+            f"Unsupported output extension '{ext}'. Supported formats: .png, .gif, .mp4, .webm, .mov"
+        )
+    if ext == ".gif" and spec.fps > 100:
+        raise ValueError("GIF frame rate must be at most 100 fps")
+    if ext == ".mp4" and (spec.width % 2 or spec.height % 2):
+        raise ValueError("MP4 requires an even width and height")
+    if ext in (".webm", ".mp4", ".mov"):
+        _require_ffmpeg()
+
+
 def export_lowerthird(
     spec: LowerThirdSpec,
     output_path: str | Path,
@@ -62,6 +77,7 @@ def export_lowerthird(
 ) -> Path:
     """Export a LowerThirdSpec to PNG, GIF, MP4, WebM (VP9 alpha), or MOV (ProRes 4444 alpha)."""
     final = Path(output_path)
+    validate_export(spec, final)
     with staged_output(final) as out:
         ext = out.suffix.lower()
 
@@ -135,25 +151,21 @@ def export_lowerthird(
             )
             return final
 
-        if ext == ".mov":
-            _stream_frames_to_ffmpeg(
-                spec,
-                [
-                    "-c:v",
-                    "prores_ks",
-                    "-profile:v",
-                    "4444",
-                    "-pix_fmt",
-                    "yuva444p10le",
-                    str(out),
-                ],
-                backdrop_tone=None,
-            )
-            return final
-
-        raise ValueError(
-            f"Unsupported output extension '{ext}'. Supported formats: .png, .gif, .mp4, .webm, .mov"
+        # The remaining validated format is MOV with ProRes 4444 alpha.
+        _stream_frames_to_ffmpeg(
+            spec,
+            [
+                "-c:v",
+                "prores_ks",
+                "-profile:v",
+                "4444",
+                "-pix_fmt",
+                "yuva444p10le",
+                str(out),
+            ],
+            backdrop_tone=None,
         )
+        return final
 
 
 def export_proof_sheet(output_path: str | Path) -> Path:
