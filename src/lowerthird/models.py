@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from enum import Enum
 
@@ -66,6 +67,16 @@ def parse_resolution(value: str) -> tuple[int, int]:
     )
 
 
+def parse_time_s(value: float | str | None) -> float | None:
+    """Keep an explicit zero distinct from an unspecified still-frame time."""
+    if value is None:
+        return None
+    timestamp = float(value)
+    if not math.isfinite(timestamp):
+        raise ValueError("Frame time must be finite")
+    return timestamp
+
+
 def parse_hex_color(value: str, alpha: int = 255) -> tuple[int, int, int, int]:
     """Parse '#RRGGBB' or '#RRGGBBAA' into an RGBA 4-tuple."""
     raw = value.strip().lstrip("#")
@@ -120,11 +131,15 @@ class LowerThirdSpec:
             self.position = Position(self.position)
         if self.width < 320 or self.height < 180:
             raise ValueError(f"Canvas dimensions too small: {self.width}x{self.height}")
-        if self.fps < 1 or self.fps > 120:
+        if not 1 <= self.fps <= 120:
             raise ValueError(f"FPS must be between 1 and 120, got {self.fps}")
-        if self.in_duration < 0 or self.hold_duration < 0 or self.out_duration < 0:
-            raise ValueError("Durations must be non-negative")
-        if self.scale <= 0.25 or self.scale > 3.0:
+        if not math.isfinite(self.total_duration * self.fps) or min(
+            self.in_duration, self.hold_duration, self.out_duration
+        ) < 0:
+            raise ValueError("Durations must be finite and non-negative")
+        if not 0 <= self.safe_margin_pct < 50:
+            raise ValueError("Safe margin must be at least 0 and less than 50 percent")
+        if not 0.25 <= self.scale <= 3.0:
             raise ValueError(f"Scale must be between 0.25 and 3.0, got {self.scale}")
         if self.accent_color is not None:
             parse_hex_color(self.accent_color)

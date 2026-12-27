@@ -5,9 +5,16 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
-from lowerthird.exporter import export_demo_gif, export_lowerthird, export_proof_sheet
+from lowerthird._batch import staged_batch
+from lowerthird.exporter import (
+    export_demo_gif,
+    export_lowerthird,
+    export_proof_sheet,
+    validate_export,
+)
 from lowerthird.models import (
     RESOLUTION_PRESETS,
     AnimationStyle,
@@ -16,6 +23,7 @@ from lowerthird.models import (
     Position,
     ThemeName,
     parse_resolution,
+    parse_time_s,
 )
 from lowerthird.studio import run_studio
 from lowerthird.themes import THEMES
@@ -103,49 +111,86 @@ def _cmd_render(args: argparse.Namespace) -> int:
         bg_color=args.bg,
         scale=args.scale,
     )
-    out = export_lowerthird(spec, args.output, time_s=args.time, backdrop_tone=args.backdrop)
+    out = export_lowerthird(spec, args.output, time_s=parse_time_s(args.time), backdrop_tone=args.backdrop)
     print(f"Exported: {out}")
     return 0
 
 
+@dataclass(frozen=True)
+class _BatchJob:
+    spec: LowerThirdSpec
+    output: Path
+    time_s: float | None
+    backdrop: str | None
+
+
+def _parse_job(job: object, base_dir: Path) -> _BatchJob:
+    if not isinstance(job, dict) or not isinstance(job.get("title"), str):
+        raise ValueError("Expected an object with a title string")
+    if not isinstance(job.get("output"), str) or not job["output"].strip():
+        raise ValueError("Expected an output filename")
+    for key in ("accent_color", "bg_color"):
+        if job.get(key) is not None and not isinstance(job[key], str):
+            raise ValueError(f"{key} must be a hex color string")
+    backdrop = job.get("backdrop")
+    if backdrop not in (None, "transparent", "studio", "archival", "broadcast"):
+        raise ValueError(f"Unknown backdrop {backdrop!r}")
+    fps = job.get("fps", 30)
+    if isinstance(fps, bool) or not float(fps).is_integer():
+        raise ValueError("FPS must be a whole number")
+
+    w, h = parse_resolution(str(job.get("resolution", "1080p")))
+    spec = LowerThirdSpec(
+        title=str(job["title"]),
+        subtitle=str(job.get("subtitle", "")),
+        kicker=str(job.get("kicker", "")),
+        meta=str(job.get("meta", "")),
+        secondary_title=str(job.get("secondary_title", "")),
+        secondary_subtitle=str(job.get("secondary_subtitle", "")),
+        secondary_meta=str(job.get("secondary_meta", "")),
+        theme=ThemeName(str(job.get("theme", "bbc-doc"))),
+        layout=LayoutType(str(job.get("layout", "speaker"))),
+        animation=AnimationStyle(str(job.get("animation", "spring-slide"))),
+        position=Position(str(job.get("position", "bottom-left"))),
+        width=w,
+        height=h,
+        fps=int(fps),
+        in_duration=float(job.get("in_duration", 0.65)),
+        hold_duration=float(job.get("hold_duration", 3.2)),
+        out_duration=float(job.get("out_duration", 0.5)),
+        safe_margin_pct=float(job.get("safe_margin_pct", 5.0)),
+        accent_color=job.get("accent_color"),
+        bg_color=job.get("bg_color"),
+        scale=float(job.get("scale", 1.0)),
+    )
+    output = base_dir / job["output"]
+    validate_export(spec, output)
+    time_s = parse_time_s(job.get("time_s"))
+    return _BatchJob(spec, output, time_s, None if backdrop == "transparent" else backdrop)
+
+
 def _cmd_batch(args: argparse.Namespace) -> int:
-    manifest_path = Path(args.manifest)
-    jobs = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if not isinstance(jobs, list):
+    manifest = Path(args.manifest)
+    rows = json.loads(manifest.read_text(encoding="utf-8"))
+    if not isinstance(rows, list):
         raise ValueError("Batch manifest must be a JSON array of job objects")
     base_dir = Path(args.output_dir)
-    for idx, job in enumerate(jobs):
-        if not isinstance(job, dict) or "title" not in job or "output" not in job:
-            raise ValueError(f"Job #{idx} must be an object with 'title' and 'output' keys")
-        w, h = parse_resolution(str(job.get("resolution", "1080p")))
-        spec = LowerThirdSpec(
-            title=str(job["title"]),
-            subtitle=str(job.get("subtitle", "")),
-            kicker=str(job.get("kicker", "")),
-            meta=str(job.get("meta", "")),
-            secondary_title=str(job.get("secondary_title", "")),
-            secondary_subtitle=str(job.get("secondary_subtitle", "")),
-            secondary_meta=str(job.get("secondary_meta", "")),
-            theme=ThemeName(str(job.get("theme", "bbc-doc"))),
-            layout=LayoutType(str(job.get("layout", "speaker"))),
-            animation=AnimationStyle(str(job.get("animation", "spring-slide"))),
-            position=Position(str(job.get("position", "bottom-left"))),
-            width=w,
-            height=h,
-            fps=int(job.get("fps", 30)),
-            in_duration=float(job.get("in_duration", 0.65)),
-            hold_duration=float(job.get("hold_duration", 3.2)),
-            out_duration=float(job.get("out_duration", 0.5)),
-            safe_margin_pct=float(job.get("safe_margin_pct", 5.0)),
-            accent_color=job.get("accent_color"),
-            bg_color=job.get("bg_color"),
-            scale=float(job.get("scale", 1.0)),
-        )
-        out_path = Path(job["output"])
-        if not out_path.is_absolute():
-            out_path = base_dir / out_path
-        export_lowerthird(spec, out_path, backdrop_tone=job.get("backdrop"))
-        print(f"[{idx + 1}/{len(jobs)}] Exported: {out_path}")
+    jobs = []
+    for index, row in enumerate(rows, start=1):
+        try:
+            jobs.append(_parse_job(row, base_dir))
+        except (ValueError, TypeError, OverflowError, RuntimeError) as exc:
+            raise ValueError(f"Job #{index}: {exc}") from exc
+
+    with staged_batch(manifest, [job.output for job in jobs]) as paths:
+        for index, (job, staged) in enumerate(zip(jobs, paths, strict=True), start=1):
+            try:
+                export_lowerthird(job.spec, staged, time_s=job.time_s, backdrop_tone=job.backdrop)
+            except (ValueError, RuntimeError, OSError, OverflowError) as exc:
+                raise RuntimeError(f"Job #{index} ({job.output}) failed: {exc}") from exc
+
+    for index, job in enumerate(jobs, start=1):
+        print(f"[{index}/{len(jobs)}] Exported: {job.output}")
     return 0
 
 
@@ -172,10 +217,11 @@ def _cmd_list() -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.command == "render":
-        return _cmd_render(args)
-    if args.command == "batch":
-        return _cmd_batch(args)
+    if args.command in ("render", "batch"):
+        try:
+            return _cmd_render(args) if args.command == "render" else _cmd_batch(args)
+        except (ValueError, RuntimeError, OSError, OverflowError) as exc:
+            parser.error(str(exc))
     if args.command == "studio":
         run_studio(host=args.host, port=args.port)
         return 0
